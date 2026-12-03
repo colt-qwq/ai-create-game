@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>輪盤挑戰：100 變 100 萬</title>
+<style>
+:root{
+  --felt:#0a3b27; --felt2:#06261a; --brass:#d9b45b; --ivory:#f3ead3;
+  --red:#c9232f; --black:#1a1a1a; --green:#12894a; --muted:#9db8a8;
+  font-family:"Noto Serif TC","Songti TC","PMingLiU","Noto Sans TC","PingFang TC","Microsoft JhengHei",serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{
+  background:radial-gradient(ellipse at 50% 0%,var(--felt) 0%,var(--felt2) 75%) fixed;
+  color:var(--ivory);
+  padding:max(12px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom));
+}
+.app{max-width:440px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.top h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.04em;color:var(--brass)}
+.top .spins{font-size:13px;color:var(--muted)}
+.bank{margin:8px 0 4px;font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.bank small{font-size:14px;color:var(--muted);font-weight:400;margin-left:6px}
+.bar{height:8px;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden;border:1px solid rgba(217,180,91,.35)}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6a22,var(--brass));transition:width .5s}
+.goal{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.stage{margin:12px auto 0;width:100%;max-width:340px;aspect-ratio:1}
+canvas{width:100%;height:100%;display:block}
+.result{min-height:44px;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px;text-align:center}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;border-radius:18px;padding:0 8px;font-weight:700;font-variant-numeric:tabular-nums;border:2px solid var(--brass);color:#fff}
+.pill.red{background:var(--red)}.pill.black{background:var(--black)}.pill.green{background:var(--green)}
+.win{color:#8ff0a8}.lose{color:#ff9a9a}
+.hist{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;min-height:26px;margin:2px 0 10px}
+.hist .pill{min-width:26px;height:26px;border-radius:13px;font-size:12px;border-width:1px;padding:0 4px}
+.bets{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.bet{position:relative;border:2px solid var(--brass);border-radius:12px;padding:12px 4px 10px;color:#fff;font:inherit;cursor:pointer;text-align:center;transition:transform .08s}
+.bet:active{transform:scale(.96)}
+.bet.red{background:linear-gradient(#dd3a46,#a51320)}
+.bet.green{background:linear-gradient(#18a35a,#0b6a36)}
+.bet.black{background:linear-gradient(#3a3a3a,#111)}
+.bet b{display:block;font-size:26px}
+.bet span{display:block;font-size:12px;opacity:.85;margin-top:2px}
+.bet em{display:block;margin-top:8px;font-style:normal;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.35);border-radius:8px;padding:3px 0;min-height:26px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:14px 0 10px}
+.chip{min-width:50px;height:50px;border-radius:25px;border:3px dashed var(--ivory);background:#6d4a16;color:var(--ivory);font:inherit;font-weight:700;font-size:13px;cursor:pointer;padding:0 6px}
+.chip.on{background:var(--brass);color:#2a1d05;border-style:solid;box-shadow:0 0 0 3px rgba(217,180,91,.4)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.spinbtn{width:100%;margin-top:12px;height:58px;font-size:22px;letter-spacing:.3em}
+.btn{height:52px;border-radius:12px;border:1px solid var(--brass);background:transparent;color:var(--ivory);font:inherit;font-size:16px;cursor:pointer}
+.btn.go{background:var(--brass);color:#2a1d05;font-weight:700;font-size:19px}
+.btn:disabled{opacity:.35}
+.busy .bet,.busy .chip,.busy .btn{pointer-events:none;opacity:.55}
+.rules{margin:16px 0 0;font-size:12px;line-height:1.7;color:var(--muted);text-align:center}
+.rules button{background:none;border:0;color:var(--brass);font:inherit;text-decoration:underline;cursor:pointer;padding:0 4px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;padding:24px;z-index:9}
+.ov.show{display:flex}
+.card{max-width:340px;width:100%;background:var(--felt2);border:2px solid var(--brass);border-radius:16px;padding:24px 20px;text-align:center}
+.card h2{margin:0 0 10px;font-size:26px;color:var(--brass)}
+.card p{margin:0 0 18px;line-height:1.7}
+.card .btn{width:100%;margin-top:8px}
+.bank{user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.bank.flash{animation:glow 2.4s ease}
+@keyframes glow{0%,100%{text-shadow:none}20%,60%{text-shadow:0 0 22px #ffd35a,0 0 44px #d9b45b;color:#fff3b0}}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden;background:radial-gradient(circle at 50% 40%,var(--glow,rgba(255,220,120,.45)),transparent 60%);animation:fxin var(--T,3.4s) ease forwards}
+@keyframes fxin{0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0}}
+.coin{position:absolute;top:-40px;width:26px;height:26px;border-radius:50%;border:2px solid #f1d98d;background:radial-gradient(circle at 35% 30%,#fff3b0,#d9b45b 55%,#7a5614);box-shadow:inset 0 0 0 4px rgba(122,86,20,.35);animation:fall var(--d) cubic-bezier(.4,.1,.7,1) var(--dl) forwards}
+@keyframes fall{to{transform:translateY(112vh) rotate(var(--r))}}
+.banner{position:absolute;left:50%;top:36%;text-align:center;color:var(--tc,var(--brass));text-shadow:0 0 26px var(--ts,rgba(255,211,90,.95));transform:translate(-50%,-50%) scale(0);animation:pop var(--T,3s) ease forwards}
+.banner small{display:block;font-size:17px;color:var(--ivory);letter-spacing:.2em}
+.banner b{display:block;font-size:min(var(--fs,58px),15.5vw);font-variant-numeric:tabular-nums;line-height:1.2}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(0) rotate(-10deg);opacity:0}14%{transform:translate(-50%,-50%) scale(1.25) rotate(2deg);opacity:1}24%{transform:translate(-50%,-50%) scale(1)}80%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-70%) scale(1.1);opacity:0}}
+.fx.t2{--glow:rgba(120,230,200,.5);--tc:#9ff5dc;--ts:rgba(80,230,190,.95)}
+.fx.t2 .coin{filter:hue-rotate(140deg) saturate(1.3)}
+.fx.t3{--glow:rgba(200,120,255,.55);--tc:#e6b8ff;--ts:rgba(190,110,255,.95)}
+.fx.t3 .coin{filter:hue-rotate(250deg) saturate(1.4)}
+.fx.t4{--glow:rgba(255,255,255,.6)}
+.fx.t4::after{content:"";position:absolute;inset:-50%;z-index:-1;background:conic-gradient(from 0deg,transparent,rgba(255,215,90,.4),transparent 25%,rgba(120,200,255,.35),transparent 50%,rgba(255,120,200,.35),transparent 75%);animation:spin 3s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fx.t4 .banner b{background:linear-gradient(90deg,#ff4d4d,#ffd24d,#5dff7a,#4dd2ff,#b24dff,#ff4d4d);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 14px rgba(255,255,255,.85));animation:rb 1s linear infinite}
+@keyframes rb{to{background-position:200% 0}}
+.conf{position:absolute;top:-20px;width:9px;height:14px;animation:fall var(--d) ease-in var(--dl) forwards}
+.shake{animation:shake .5s linear infinite}
+@keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-5px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(4px,2px)}}
+@media (prefers-reduced-motion:reduce){.bar i,.bet{transition:none}.coin,.conf{display:none}.shake,.fx::after{animation:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="top"><h1>輪盤挑戰</h1><div class="spins" id="spins">已旋轉 0 次</div></div>
+  <div class="bank" id="bank"><span id="money">$100</span><small>資金</small></div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="goal"><span>$100</span><span id="pct">目標 $1,000,000</span></div>
+
+  <div class="stage"><canvas id="wheel"></canvas></div>
+  <button class="btn go spinbtn" id="spin" disabled>旋轉</button>
+  <div class="result" id="result">選好顏色與金額，按「旋轉」</div>
+  <div class="hist" id="hist"></div>
+
+  <div class="bets">
+    <button class="bet red" data-c="red"><b>紅</b><span>1 賠 1</span><em id="b-red"></em></button>
+    <button class="bet green" data-c="green"><b>綠 0</b><span>1 賠 35</span><em id="b-green"></em></button>
+    <button class="bet black" data-c="black"><b>黑</b><span>1 賠 1</span><em id="b-black"></em></button>
+  </div>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="acts">
+    <button class="btn" id="clear">清除</button>
+    <button class="btn" id="rebet">再押</button>
+  </div>
+
+  <p class="rules">歐式輪盤：0～36 共 37 格，0 為綠色，紅、黑各 18 格。<br>押中紅／黑賠 1 倍（得 2 倍本金），押中綠 0 賠 35 倍（得 36 倍本金）。<br>可同時押多種顏色。<button id="reset">重新開始</button></p>
+</div>
+
+<div class="ov" id="ov"><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><button class="btn go" id="ovA"></button><button class="btn" id="ovB"></button></div></div>
+
+<script>
+const ORDER=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const colorOf=n=>n===0?'green':REDS.has(n)?'red':'black';
+const CN={red:'紅色',black:'黑色',green:'綠色'};
+const FILL={red:'#c9232f',black:'#161616',green:'#12894a'};
+const START=100, GOAL=1000000, N=37, STEP=Math.PI*2/N;
+const fmt=n=>'$'+n.toLocaleString('en-US');
+const $=id=>document.getElementById(id);
+
+let money=START, spins=0, won=false, bonusUsed=false, bets={red:0,green:0,black:0}, lastBets=null;
+let chip=10, busy=false, history=[];
+
+try{
+  const s=JSON.parse(localStorage.getItem('roulette-save-v1')||'null');
+  if(s&&s.money>0){money=s.money;spins=s.spins||0;won=!!s.won;bonusUsed=!!s.bonusUsed;history=s.history||[];}
+}catch(e){}
+function save(){try{localStorage.setItem('roulette-save-v1',JSON.stringify({money,spins,won,bonusUsed,history}));}catch(e){}}
+
+/* ---------- Wheel ---------- */
+const cv=$('wheel'), ctx=cv.getContext('2d'), S=340, C=S/2;
+const dpr=Math.min(window.devicePixelRatio||1,3);
+cv.width=cv.height=S*dpr; ctx.scale(dpr,dpr);
+let wheelAngle=0, ball=null, spinState=null;
+const R_POCK_OUT=146, R_POCK_IN=100, R_REST=134, R_TRACK=153;
+
+function disc(r,fill,stroke,lw){
+  ctx.beginPath();ctx.arc(C,C,r,0,Math.PI*2);
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke();}
+}
+function draw(){
+  ctx.clearRect(0,0,S,S);
+  let g=ctx.createRadialGradient(C,C,140,C,C,168);
+  g.addColorStop(0,'#7a4a1f');g.addColorStop(1,'#35200d');
+  disc(168,g,'#d9b45b',2);
+  g=ctx.createRadialGradient(C,C,146,C,C,160);
+  g.addColorStop(0,'#2a2a2a');g.addColorStop(1,'#0c0c0c');
+  disc(159,g,'#00000088',1);
+  for(let i=0;i<N;i++){
+    const a0=wheelAngle+i*STEP-Math.PI/2-STEP/2, a1=a0+STEP, n=ORDER[i];
+    ctx.beginPath();ctx.arc(C,C,R_POCK_OUT,a0,a1);ctx.arc(C,C,R_POCK_IN,a1,a0,true);ctx.closePath();
+    ctx.fillStyle=FILL[colorOf(n)];ctx.fill();
+    ctx.strokeStyle='#d9b45b';ctx.lineWidth=1;ctx.stroke();
+    ctx.save();ctx.translate(C,C);ctx.rotate(a0+STEP/2+Math.PI/2);
+    ctx.fillStyle='#f3ead3';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(n,0,-118);ctx.restore();
+  }
+  disc(R_POCK_IN,'#1c1209','#d9b45b',2);
+  g=ctx.createRadialGradient(C-14,C-14,6,C,C,92);
+  g.addColorStop(0,'#f1d98d');g.addColorStop(.5,'#b68a2e');g.addColorStop(1,'#4b3410');
+  disc(90,g,'#00000066',1);
+  ctx.save();ctx.translate(C,C);ctx.rotate(wheelAngle);
+  ctx.strokeStyle='#3a2a0a';ctx.lineWidth=5;ctx.lineCap='round';
+  for(let k=0;k<4;k++){ctx.rotate(Math.PI/2);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-72);ctx.stroke();
+    ctx.fillStyle='#d9b45b';ctx.beginPath();ctx.arc(0,-72,7,0,7);ctx.fill();}
+  ctx.restore();
+  disc(14,'#f1d98d','#3a2a0a',2);
+  if(ball){
+    const a=wheelAngle+ball.rel, x=C+ball.r*Math.cos(a), y=C+ball.r*Math.sin(a);
+    ctx.fillStyle='rgba(0,0,0,.45)';ctx.beginPath();ctx.arc(x+2,y+3,6,0,7);ctx.fill();
+    const bg=ctx.createRadialGradient(x-2,y-2,1,x,y,7);
+    bg.addColorStop(0,'#fff');bg.addColorStop(1,'#bdbdbd');
+    ctx.fillStyle=bg;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();
+  }
+}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function loop(now){
+  if(spinState){
+    const s=spinState, p=clamp((now-s.t0)/s.T,0,1);
+    wheelAngle=s.w0+s.wTot*(1-Math.pow(1-p,3));
+    const eb=1-Math.pow(1-p,2.4);
+    const q=clamp((p-.6)/.28,0,1), e=q*q*(3-2*q);
+    let r=R_TRACK-(R_TRACK-R_REST)*e;
+    if(p>.8&&p<1) r-=Math.abs(Math.sin((p-.8)*50))*7*(1-(p-.8)/.2);
+    ball={rel:s.target-s.K*Math.PI*2*(1-eb), r};
+    if(p>=1){const n=s.result;spinState=null;finish(n);}
+  }else if(!busy){wheelAngle+=.0015;}
+  draw();requestAnimationFrame(loop);
+}
+
+/* ---------- Game ---------- */
+const total=()=>bets.red+bets.green+bets.black;
+function render(){
+  $('money').textContent=fmt(money);
+  $('spins').textContent='已旋轉 '+spins+' 次';
+  const pr=clamp(Math.log10(Math.max(money,1))/Math.log10(GOAL),0,1);
+  $('prog').style.width=(pr*100)+'%';
+  $('pct').textContent='目標 '+fmt(GOAL);
+  for(const c in bets) $('b-'+c).textContent=bets[c]?fmt(bets[c]):'';
+  $('spin').disabled=busy||total()===0;
+  $('hist').innerHTML=history.map(n=>'<span class="pill '+colorOf(n)+'">'+n+'</span>').join('');
+  document.body.classList.toggle('busy',busy);
+}
+function buildChips(){
+  const vals=[1,10,100,1000,10000,100000,'all'];
+  $('chips').innerHTML=vals.map(v=>'<button class="chip'+(v===chip?' on':'')+'" data-v="'+v+'">'+(v==='all'?'全押':v>=1000?(v/1000)+'K':v)+'</button>').join('');
+}
+$('chips').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  chip=b.dataset.v==='all'?'all':+b.dataset.v;buildChips();
+});
+document.querySelector('.bets').addEventListener('click',e=>{
+  const b=e.target.closest('.bet');if(!b||busy)return;
+  const avail=money-total();
+  const add=chip==='all'?avail:Math.min(chip,avail);
+  if(add<=0){$('result').textContent='資金不足，無法再加碼';return;}
+  bets[b.dataset.c]+=add;render();
+});
+$('clear').onclick=()=>{bets={red:0,green:0,black:0};render();};
+$('rebet').onclick=()=>{
+  if(!lastBets)return;
+  bets={red:0,green:0,black:0};let avail=money;
+  for(const c of ['red','green','black']){const a=Math.min(lastBets[c],avail);bets[c]=a;avail-=a;}
+  render();
+};
+$('spin').onclick=()=>{
+  if(busy||total()===0)return;
+  busy=true;money-=total();
+  $('result').textContent='球轉動中⋯';
+  const result=Math.floor(Math.random()*N);
+  spinState={
+    result,target:ORDER.indexOf(result)*STEP-Math.PI/2,
+    t0:performance.now(),T:6000,w0:wheelAngle,
+    wTot:Math.PI*2*(2+Math.random()*1.5),
+    K:7+Math.floor(Math.random()*3)+Math.random()
+  };
+  render();
+};
+function finish(n){
+  const col=colorOf(n), t=total();
+  const pay=bets[col]*(col==='green'?36:2);
+  money+=pay;spins++;lastBets={...bets};bets={red:0,green:0,black:0};
+  history.unshift(n);history=history.slice(0,14);
+  busy=false;
+  const net=pay-t;
+  $('result').innerHTML='<span class="pill '+col+'">'+n+'</span><span>'+CN[col]+'　'+
+    (net>0?'<b class="win">贏 +'+fmt(net)+'</b>':net<0?'<b class="lose">輸 −'+fmt(-net)+'</b>':'平手')+'</span>';
+  save();render();checkEnd();
+}
+function checkEnd(){
+  if(money>=GOAL&&!won){
+    won=true;save();
+    overlay('🎉 達成目標！','你用 $100 賺到了 '+fmt(money)+'，一共旋轉了 '+spins+' 次。','繼續挑戰',()=>hide(),'重新開始',reset);
+  }else if(money<1){
+    overlay('破產了','資金歸零，一共旋轉了 '+spins+' 次。再試一次吧！','重新開始',reset);
+  }
+}
+function overlay(t,p,a,fa,b,fb){
+  $('ovT').textContent=t;$('ovP').textContent=p;
+  $('ovA').textContent=a;$('ovA').onclick=fa;
+  const bb=$('ovB');bb.style.display=b?'block':'none';
+  if(b){bb.textContent=b;bb.onclick=fb;}
+  $('ov').classList.add('show');
+}
+function hide(){$('ov').classList.remove('show');}
+function reset(){
+  money=START;spins=0;won=false;bonusUsed=false;history=[];lastBets=null;
+  bets={red:0,green:0,black:0};ball=null;spinState=null;busy=false;
+  $('result').textContent='選好顏色與金額，按「旋轉」';
+  hide();save();render();
+}
+$('reset').onclick=()=>{if(!busy&&confirm('確定要重新開始嗎？資金會回到 $100。'))reset();};
+/* ---------- 隱藏備用資金：連點「目前資金」3 次，一局限領一次 ---------- */
+const TIERS=[
+  {amt:6700,   p:67,cls:'t1',label:'隱藏備用資金',   coins:46, conf:0,  T:3400,fs:'58px',shake:false},
+  {amt:67670,  p:21,cls:'t2',label:'隱藏大獎',       coins:110,conf:0,  T:4200,fs:'66px',shake:false},
+  {amt:91111,  p:9, cls:'t3',label:'超級大獎',       coins:170,conf:60, T:5000,fs:'74px',shake:true},
+  {amt:114514, p:3, cls:'t4',label:'傳說級 JACKPOT', coins:240,conf:140,T:6500,fs:'84px',shake:true}
+];
+function rollBonus(){
+  let r=Math.random()*100;
+  for(const t of TIERS){if(r<t.p)return t;r-=t.p;}
+  return TIERS[0];
+}
+let taps=0, tapT=0;
+$('bank').addEventListener('click',()=>{
+  if(busy||bonusUsed)return;
+  const now=Date.now();
+  taps=(now-tapT<900)?taps+1:1;tapT=now;
+  if(taps>=3){taps=0;claimBonus();}
+});
+function claimBonus(){
+  const tier=rollBonus(), tierIdx=TIERS.indexOf(tier);
+  bonusUsed=true;busy=true;
+  const from=money;money+=tier.amt;save();render();
+  const t0=performance.now(), dur=1800+tierIdx*700;
+  (function step(n){
+    const p=clamp((n-t0)/dur,0,1);
+    $('money').textContent=fmt(Math.round(from+tier.amt*(1-Math.pow(1-p,3))));
+    if(p<1)requestAnimationFrame(step);
+  })(t0);
+  const fx=document.createElement('div');
+  fx.className='fx '+tier.cls;
+  fx.style.setProperty('--T',tier.T+'ms');fx.style.setProperty('--fs',tier.fs);
+  const maxDelay=tier.T/1000*.4;
+  let h='<div class="banner"><small>'+tier.label+'</small><b>+'+fmt(tier.amt)+'</b></div>';
+  for(let i=0;i<tier.coins;i++){
+    const hue=tier.cls==='t4'?'filter:hue-rotate('+Math.round(Math.random()*360)+'deg);':'';
+    h+='<i class="coin" style="'+hue+'left:'+(Math.random()*96)+'%;--d:'+(1.6+Math.random()*1.4)+'s;--dl:'+(Math.random()*maxDelay)+'s;--r:'+((Math.random()<.5?-1:1)*(360+Math.random()*720))+'deg"></i>';
+  }
+  for(let i=0;i<tier.conf;i++){
+    h+='<i class="conf" style="background:hsl('+Math.round(Math.random()*360)+' 90% 60%);left:'+(Math.random()*98)+'%;--d:'+(2+Math.random()*2)+'s;--dl:'+(Math.random()*maxDelay)+'s;--r:'+(360+Math.random()*720)+'deg"></i>';
+  }
+  fx.innerHTML=h;document.body.appendChild(fx);
+  const app=$('app');
+  if(tier.shake)app.classList.add('shake');
+  $('bank').classList.remove('flash');void $('bank').offsetWidth;$('bank').classList.add('flash');
+  $('result').textContent='獲得「'+tier.label+'」 +'+fmt(tier.amt);
+  setTimeout(()=>{fx.remove();app.classList.remove('shake');busy=false;render();checkEnd();},tier.T);
+}
+buildChips();render();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
